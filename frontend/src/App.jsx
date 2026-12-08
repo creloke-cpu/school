@@ -24,7 +24,7 @@ const footerLinks = [
   ['Help Centre', '#help'],
   ['FirstGear Shop', '#shop'],
   ['Terms of Use', '#terms'],
-  ['Privacy', '#privacy'],
+  ['Privacy', '/privacy'],
   ['Cookie Preferences', '#cookies'],
   ['Corporate Information', '#corporate'],
   ['Advert choices', '#advertising'],
@@ -1417,7 +1417,7 @@ function StudentDashboard({ contact, onSignOut }) {
               <li className="complete">✓ Junctions and roundabouts</li>
               <li>○ Independent driving</li>
             </ul>
-            <button className="text-button" type="button" onClick={() => showAction('Your progress is calculated from completed bookings in PostgreSQL.', 'progress')}>View full progress →</button>
+            <button className="text-button" type="button" onClick={() => showAction('Your progress is calculated from completed bookings.', 'progress')}>View full progress →</button>
           </section>
         </div>
 
