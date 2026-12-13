@@ -151,10 +151,16 @@ export default function App() {
   };
 
   const signOut = async () => {
-    await fetch(`${API_BASE}/api/auth/logout`, {
-      method: 'POST',
-      credentials: 'include',
-    });
+    try {
+      const response = await fetch(`${API_BASE}/api/auth/logout`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!response.ok) throw new Error('Unable to sign out. Please try again.');
+    } catch (error) {
+      window.alert(error.message || 'Unable to sign out. Please try again.');
+      return;
+    }
     setUser(null);
     setDashboard(false);
     setLinkSent(false);
@@ -709,6 +715,7 @@ function AdminDashboard({ contact, user, onSignOut }) {
         <p className="eyebrow">SUPERADMIN</p>
         <h1>{activeSection === 'overview' ? 'Management overview' : activeSection === 'applications' ? 'Instructor applications' : activeSection === 'accounts' ? 'Account management' : activeSection === 'lessons' ? 'Lesson options' : activeSection === 'payments' ? 'Payment review' : 'Booking requests'}</h1>
         <p className="view-intro">{activeSection === 'overview' ? 'Monitor student activity, bookings, and management fees.' : 'Use the navigation above to manage this area of FirstGear.'}</p>
+        {activeSection === 'overview' && <NotificationsPanel />}
         {activeSection === 'overview' && <div className="stats-grid"><div><strong>{pending.length}</strong><span>Pending review</span></div><div><strong>{applications.filter((application) => application.approval_status === 'approved').length}</strong><span>Approved instructors</span></div><div><strong>{applications.length}</strong><span>Total applications</span></div></div>}
         {activeSection === 'overview' && <section className="dashboard-panel admin-applications">
           <div className="panel-heading"><div><p className="eyebrow">STUDENT ACTIVITY</p><h2>Booking and fee overview</h2></div><button className="text-button" type="button" onClick={loadStudentActivity}>Refresh</button></div>
@@ -794,6 +801,87 @@ function PortalFooter() {
       </nav>
     </footer>
   );
+}
+
+function NotificationsPanel() {
+  const [enabled, setEnabled] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notifications, setNotifications] = useState([]);
+  const supported = /Android/i.test(navigator.userAgent) && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+  const loadNotifications = async () => {
+    const response = await fetch(`${API_BASE}/api/notifications`, { credentials: 'include' });
+    if (!response.ok) throw new Error('Unable to load notifications.');
+    setNotifications((await response.json()).slice(0, 10));
+  };
+  const register = async (subscription) => {
+    const response = await fetch(`${API_BASE}/api/push/subscriptions`, {
+      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(subscription.toJSON()),
+    });
+    if (!response.ok) {
+      const result = await response.json();
+      throw new Error(result.error || 'Unable to enable push notifications.');
+    }
+  };
+  useEffect(() => {
+    loadNotifications().catch((err) => setError(err.message));
+    if (!supported) return;
+    navigator.serviceWorker.register('/sw.js')
+      .then((registration) => registration.pushManager.getSubscription())
+      .then(async (subscription) => {
+        if (subscription && Notification.permission === 'granted') {
+          await register(subscription);
+          setEnabled(true);
+        }
+      })
+      .catch((err) => setError(err.message));
+  }, []);
+
+  const toggle = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      if (!enabled && await Notification.requestPermission() !== 'granted') {
+        throw new Error('Notification permission was not granted. Check your device settings.');
+      }
+      const registration = await navigator.serviceWorker.register('/sw.js');
+      let subscription = await registration.pushManager.getSubscription();
+      if (enabled && subscription) {
+        const response = await fetch(`${API_BASE}/api/push/subscriptions`, {
+          method: 'DELETE', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ endpoint: subscription.endpoint }),
+        });
+        if (!response.ok) throw new Error('Unable to turn off push notifications.');
+        if (!await subscription.unsubscribe()) throw new Error('Unable to unsubscribe this device.');
+        setEnabled(false);
+      } else {
+        const response = await fetch(`${API_BASE}/api/push/public-key`, { credentials: 'include' });
+        const config = await response.json();
+        if (!response.ok) throw new Error(config.error || 'Push notifications are unavailable.');
+        if (!subscription) {
+          const bytes = Uint8Array.from(atob(config.publicKey.replace(/-/g, '+').replace(/_/g, '/')), (character) => character.charCodeAt(0));
+          subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
+        }
+        await register(subscription);
+        setEnabled(true);
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return <section className="dashboard-panel admin-applications">
+    <div className="panel-heading"><div><p className="eyebrow">NOTIFICATIONS</p><h2>Updates and reminders</h2></div></div>
+    <p>Receive booking, payment and message updates, plus reminders before confirmed lessons. Push notifications stop when you sign out.</p>
+    {supported ? <button className="book-button compact" type="button" disabled={busy} onClick={toggle}>{busy ? 'Please wait...' : enabled ? 'Turn off push notifications' : 'Enable push notifications'}</button> : <p className="muted">Push notifications are available in the Android app on supported devices.</p>}
+    {error && <p className="form-error" role="alert">{error}</p>}
+    <button className="text-button" type="button" onClick={() => loadNotifications().catch((err) => setError(err.message))}>Refresh updates</button>
+    <div className="detail-list">{notifications.length ? notifications.map((notification) => <div className="notification-item" key={notification.id}><strong>{notification.title}</strong><p>{notification.message}</p><span>{new Date(notification.created_at).toLocaleString()}</span></div>) : <p className="muted">You have no notifications.</p>}</div>
+  </section>;
 }
 
 function InstructorDashboard({ contact, user, onSignOut }) {
@@ -884,6 +972,7 @@ function InstructorDashboard({ contact, user, onSignOut }) {
       <div className="dashboard-content">
         {actionMessage && <div className="action-message" role="status">{actionMessage}<button type="button" onClick={() => setActionMessage('')}>×</button></div>}
         {activeTab === 'home' && <>
+          <NotificationsPanel />
           <section className="welcome"><div><div className="live-label"><span /> INSTRUCTOR PORTAL</div><h1>Your teaching day</h1><p>Welcome back, {identity}. Here is what is coming up with your students.</p></div><button className="book-button" type="button" onClick={() => setActiveTab('schedule')}>View schedule</button></section>
           <section className="stats-grid" aria-label="Instructor summary"><article className="stat-card accent-card"><span className="stat-icon">◷</span><div><strong>{overview.stats.upcomingLessons}</strong><span>Upcoming lessons</span></div></article><article className="stat-card accent-card"><span className="stat-icon">●</span><div><strong>{overview.stats.activeStudents}</strong><span>Active students</span></div></article><article className="stat-card accent-card"><span className="stat-icon">★</span><div><strong>{overview.stats.completedLessons}</strong><span>Lessons completed</span></div></article></section>
           <div className="dashboard-grid"><section className="dashboard-panel next-lesson"><div className="panel-heading"><div><p className="eyebrow">NEXT LESSON</p><h2>{nextLesson?.lesson_type || 'No upcoming lessons'}</h2></div><span className="status-pill">{nextLesson?.status || 'Clear'}</span></div>{nextLesson ? <><div className="lesson-date"><strong>{new Date(nextLesson.starts_at).toLocaleDateString(undefined, { weekday: 'short' }).toUpperCase()}</strong><b>{new Date(nextLesson.starts_at).getDate()}</b><span>{new Date(nextLesson.starts_at).toLocaleDateString(undefined, { month: 'short' }).toUpperCase()}</span></div><div className="lesson-details"><p><strong>{new Date(nextLesson.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – {new Date(nextLesson.ends_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</strong></p><p>Student: {nextLesson.student_name}</p><p>{nextLesson.notes || 'Prepare for your upcoming lesson.'}</p></div><div className="lesson-actions"><button className="book-button" type="button" onClick={() => updateBooking(nextLesson, 'completed')}>Mark completed</button><button className="text-button" type="button" onClick={() => updateBooking(nextLesson, 'cancelled')}>Cancel lesson</button></div></> : <p className="muted">Your schedule is clear.</p>}</section><section className="dashboard-panel"><div className="panel-heading"><div><p className="eyebrow">AVAILABILITY</p><h2>Teaching hours</h2></div><strong>{overview.availability.length}</strong></div><p className="muted">{overview.blocks.length ? `${overview.blocks.length} blocked period(s) coming up.` : 'Block dates or times when you cannot teach.'}</p><button className="text-button" type="button" onClick={() => setActiveTab('account')}>Manage availability →</button></section></div>
@@ -1340,6 +1429,7 @@ function StudentDashboard({ contact, onSignOut }) {
       <div className="dashboard-content">
         {activeTab === 'home' && (
           <>
+        <NotificationsPanel />
         <section className="welcome" id="overview">
           <div>
             <div className="live-label"><span /> LIVE STUDENT PORTAL</div>

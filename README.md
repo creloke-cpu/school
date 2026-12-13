@@ -83,6 +83,28 @@ needs an internet connection to use bookings, payments, and account features.
 The service worker may keep the app shell available offline, but it never caches
 API responses or account data.
 
+### Android push notifications
+
+Set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` on the backend
+before enabling push. Generate a key pair with
+`npx --prefix backend web-push generate-vapid-keys`; keep the private key in
+the deployment's secret variables, not in source control. Set the subject to
+a support contact such as `mailto:support@example.com`. Keep the same key pair
+across deployments; changing it requires users to re-enable notifications.
+Restart the service after setting the variables. If they are absent, the app
+continues to work but the notification opt-in reports that push is unavailable.
+
+Signed-in users can enable or disable push on their dashboard and must allow
+notifications on their Android device. The backend stores subscriptions for
+the signed-in session and removes them on sign-out. It sends a generic,
+privacy-preserving notification for booking and payment updates and messages;
+the full update appears in the dashboard. Confirmed lessons generate reminders
+approximately 24 hours and one hour before their start, when booked at least
+that far ahead. Cancelled or rescheduled lessons do not receive stale reminders.
+The backend runs the reminder and delivery worker once per minute; it must
+remain running for timely delivery. Delivery depends on Google and device
+settings and cannot be guaranteed.
+
 For the Google Play TWA package, `/.well-known/assetlinks.json` associates the
 site with `com.firstgear.drivingschool`. If Google Play App Signing is enabled,
 add the Play Console app-signing certificate fingerprint to this file after

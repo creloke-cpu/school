@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../db.js';
 import { asyncHandler, loadUser, requireAuth, requireRole } from '../middleware.js';
+import { pushPublicKey, registerSubscription, validSubscription } from '../push.js';
 const router = Router();
 router.use(loadUser);
 const id = z.coerce.number().int().positive();
@@ -14,6 +15,23 @@ router.get('/instructors/:instructorId/availability', asyncHandler(async (req, r
   res.json((await pool.query('SELECT * FROM instructor_availability WHERE instructor_id=$1 AND available=true ORDER BY weekday,start_time', [parsed.data])).rows);
 }));
 router.get('/notifications', requireAuth, asyncHandler(async (req, res) => res.json((await pool.query('SELECT * FROM notifications WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100', [req.user.id])).rows)));
+router.get('/push/public-key', requireAuth, (req, res) => res.json({ publicKey: pushPublicKey() }));
+router.post('/push/subscriptions', requireAuth, asyncHandler(async (req, res) => {
+  const data = body(z.object({
+    endpoint: z.string().max(2048),
+    keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }),
+  }), req, res);
+  if (!data) return;
+  if (!validSubscription(data)) return res.status(400).json({ error: 'Invalid Android push subscription.' });
+  await registerSubscription(req.user.id, req.cookies.crelo_session, data);
+  res.status(204).end();
+}));
+router.delete('/push/subscriptions', requireAuth, asyncHandler(async (req, res) => {
+  const data = body(z.object({ endpoint: z.string().max(2048) }), req, res);
+  if (!data) return;
+  await pool.query('DELETE FROM push_subscriptions WHERE user_id=$1 AND endpoint=$2', [req.user.id, data.endpoint]);
+  res.status(204).end();
+}));
 router.post('/instructor/apply', requireAuth, asyncHandler(async (req, res) => {
   const data = body(z.object({
     display_name: z.string().trim().min(2).max(120),
@@ -414,6 +432,7 @@ router.post('/bookings', requireAuth, requireRole('student'), asyncHandler(async
     [req.user.id, `Your ${lesson.name} booking is awaiting payment. Transfer £${(lesson.price_cents / 100).toFixed(2)} and submit the bank reference.`],
   );
   if (!data.instructor_id) await pool.query(`INSERT INTO notifications(user_id,title,message) SELECT id,'New student booking request','A student has requested a lesson and needs an instructor assignment.' FROM users WHERE EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=users.id AND r.name='admin')`);
+  else await pool.query(`INSERT INTO notifications(user_id,title,message) VALUES($1,'Lesson booking update','A student has requested a lesson with you.')`, [data.instructor_id]);
   res.status(201).json({ ...booking, payment });
 }));
 router.post('/payments/:paymentId/reference', requireAuth, requireRole('student'), asyncHandler(async (req, res) => {
@@ -430,11 +449,11 @@ router.post('/payments/:paymentId/reference', requireAuth, requireRole('student'
   if (!rows[0]) return res.status(404).json({ error: 'Payment not found or already approved.' });
   await pool.query(
     `INSERT INTO notifications(user_id,title,message)
-     SELECT DISTINCT u.id,'Payment reference submitted',$2
+     SELECT DISTINCT u.id,'Payment reference submitted',$1
      FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id
      WHERE r.name='admin'
-        OR EXISTS (SELECT 1 FROM bookings b WHERE b.id=$3 AND b.instructor_id=u.id)`,
-    [req.user.id, `A student submitted payment reference ${data.provider_reference} for review.`, rows[0].booking_id],
+        OR EXISTS (SELECT 1 FROM bookings b WHERE b.id=$2 AND b.instructor_id=u.id)`,
+    [`A student submitted payment reference ${data.provider_reference} for review.`, rows[0].booking_id],
   );
   res.json(rows[0]);
 }));
@@ -484,12 +503,16 @@ router.patch('/admin/bookings/:bookingId/assign', requireAuth, requireRole('admi
   const { rows } = await pool.query(`UPDATE bookings SET instructor_id=$1,status='confirmed',updated_at=NOW() WHERE id=$2 AND instructor_id IS NULL RETURNING id,instructor_id,status`, [data.instructor_id, bookingId.data]);
   if (!rows[0]) return res.status(404).json({ error: 'Unassigned booking not found.' });
   await pool.query(`INSERT INTO notifications(user_id,title,message) VALUES($1,'Instructor assigned','An instructor has been assigned to your booking.')`, [booking.student_id]);
+  await pool.query(`INSERT INTO notifications(user_id,title,message) VALUES($1,'Lesson booking update','A lesson has been assigned to you.')`, [data.instructor_id]);
   res.json(rows[0]);
 }));
 router.patch('/bookings/:bookingId/status', requireAuth, requireRole('student','instructor','admin'), asyncHandler(async (req, res) => {
   const data = body(z.object({ status: z.enum(['confirmed','cancelled','completed']) }), req, res); if (!data) return;
   const parsed=id.safeParse(req.params.bookingId); if (!parsed.success) return res.status(400).json({ error:'Invalid booking id' });
-  const { rows } = await pool.query(`UPDATE bookings SET status=$1,updated_at=NOW() WHERE id=$2 AND (student_id=$3 OR instructor_id=$3) RETURNING *`, [data.status,parsed.data,req.user.id]); if (!rows[0]) return res.status(404).json({ error:'Booking not found' }); res.json(rows[0]);
+  const { rows } = await pool.query(`UPDATE bookings SET status=$1,updated_at=NOW() WHERE id=$2 AND (student_id=$3 OR instructor_id=$3) RETURNING *`, [data.status,parsed.data,req.user.id]); if (!rows[0]) return res.status(404).json({ error:'Booking not found' });
+  const recipient = rows[0].student_id === req.user.id ? rows[0].instructor_id : rows[0].student_id;
+  if (recipient) await pool.query(`INSERT INTO notifications(user_id,title,message) VALUES($1,'Lesson booking update',$2)`, [recipient, `Your lesson has been marked ${data.status}.`]);
+  res.json(rows[0]);
 }));
 router.patch('/bookings/:bookingId/schedule', requireAuth, requireRole('student','instructor','admin'), asyncHandler(async (req, res) => {
   const data = body(z.object({
@@ -516,6 +539,8 @@ router.patch('/bookings/:bookingId/schedule', requireAuth, requireRole('student'
     [data.starts_at, data.ends_at, parsed.data, req.user.id, req.user.roles.includes('student')],
   );
   if (!rows[0]) return res.status(404).json({ error: 'Bookable lesson not found' });
+  const recipient = rows[0].student_id === req.user.id ? rows[0].instructor_id : rows[0].student_id;
+  if (recipient) await pool.query(`INSERT INTO notifications(user_id,title,message) VALUES($1,'Lesson booking update','The time of your lesson has changed.')`, [recipient]);
   res.json(rows[0]);
 }));
 export { router as platformRouter };

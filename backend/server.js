@@ -12,6 +12,7 @@ import { pool, migrate } from './src/db.js';
 import { asyncHandler, errorHandler, requestId } from './src/middleware.js';
 import { authRouter } from './src/routes/auth.js';
 import { platformRouter } from './src/routes/platform.js';
+import { startPushWorker } from './src/push.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -64,6 +65,7 @@ app.post('/api/records', asyncHandler(async (req, res) => {
 app.use(errorHandler);
 const distPath = path.resolve(__dirname, '..', 'frontend', 'dist');
 if (fs.existsSync(distPath)) {
+  app.get('/privacy', (req, res) => res.sendFile(path.join(distPath, 'privacy.html')));
   app.use(express.static(distPath));
   app.get('*', (req, res) => req.path.startsWith('/api')
     ? res.status(404).json({ error: 'API route not found' })
@@ -71,7 +73,10 @@ if (fs.existsSync(distPath)) {
 } else app.get('/', (req, res) => res.send('RoadReady API is active'));
 
 if (process.env.NODE_ENV !== 'test') {
-  migrate().then(() => app.listen(PORT, '0.0.0.0', () => console.log(`Server listening on ${PORT}`)))
+  migrate().then(() => {
+    startPushWorker();
+    app.listen(PORT, '0.0.0.0', () => console.log(`Server listening on ${PORT}`));
+  })
     .catch((error) => { console.error('Unable to initialize database', error); process.exitCode = 1; });
 }
 export { app, pool };

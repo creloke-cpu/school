@@ -33,6 +33,31 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('push', (event) => {
+  event.waitUntil((async () => {
+    const data = event.data ? event.data.json() : {};
+    await self.registration.showNotification(data.title || 'FirstGear', {
+      body: data.body || 'You have an update. Open FirstGear to view it.',
+      icon: '/icons/firstgear-192.png',
+      badge: '/icons/firstgear-192.png',
+      data: { url: APP_ROOT },
+    });
+  })());
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const existing = windows.find((client) => new URL(client.url).origin === self.location.origin);
+    if (existing) {
+      await existing.navigate(APP_ROOT);
+      return existing.focus();
+    }
+    return self.clients.openWindow(APP_ROOT);
+  })());
+});
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
