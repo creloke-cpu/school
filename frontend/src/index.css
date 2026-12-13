@@ -362,6 +362,28 @@ input[aria-invalid='true'] {
   cursor: pointer;
 }
 
+.profile-actions .inbox-button {
+  position: relative;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+}
+
+.inbox-badge {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  min-width: 18px;
+  border-radius: 999px;
+  padding: 2px 4px;
+  color: #fff;
+  background: #e50914;
+  font-size: 0.65rem;
+  line-height: 1;
+  text-align: center;
+}
+
 .user-menu-button {
   display: flex;
   align-items: center;
@@ -675,6 +697,11 @@ input[aria-invalid='true'] {
   width: min(100%, 520px);
   margin: 0;
   box-shadow: 0 24px 70px rgba(15, 23, 42, 0.24);
+}
+
+.inbox-dialog {
+  max-height: 80vh;
+  overflow-y: auto;
 }
 
 .message-form {

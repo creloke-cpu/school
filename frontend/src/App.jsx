@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Activity, BookOpen, CalendarDays, CarFront, CheckCircle2, Clock3, Gauge, Home, MapPin, Plus, ShieldCheck, TrendingUp, UserRound, UsersRound } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Activity, BookOpen, CalendarDays, CarFront, CheckCircle2, Clock3, Gauge, Home, Mail, MapPin, Plus, ShieldCheck, TrendingUp, UserRound, UsersRound } from 'lucide-react';
 import './index.css';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
@@ -803,6 +803,75 @@ function PortalFooter() {
   );
 }
 
+function useInbox() {
+  const [notifications, setNotifications] = useState([]);
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const refresh = useCallback(async () => {
+    const response = await fetch(`${API_BASE}/api/notifications`, { credentials: 'include' });
+    if (!response.ok) throw new Error('Unable to load your inbox.');
+    const result = await response.json();
+    setNotifications(result);
+    setError('');
+    return result;
+  }, []);
+
+  useEffect(() => {
+    const update = () => refresh().catch((err) => setError(err.message));
+    update();
+    const timer = window.setInterval(update, 15000);
+    window.addEventListener('focus', update);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', update);
+    };
+  }, [refresh]);
+
+  const show = async () => {
+    setOpen(true);
+    setLoading(true);
+    setError('');
+    try {
+      const current = await refresh();
+      const ids = current.filter((notification) => !notification.read_at).map((notification) => notification.id);
+      if (ids.length) {
+        const response = await fetch(`${API_BASE}/api/notifications/read`, {
+          method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids }),
+        });
+        if (!response.ok) throw new Error('Unable to mark inbox updates as read.');
+        await refresh();
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+  return { notifications, open, loading, error, show, close: () => setOpen(false) };
+}
+
+function InboxButton({ inbox }) {
+  const unread = inbox.notifications.filter((notification) => !notification.read_at).length;
+  return <button className="inbox-button" type="button" onClick={inbox.show} aria-label={unread ? `Open inbox, ${unread} unread` : 'Open inbox'}>
+    <Mail size={22} aria-hidden="true" />
+    {unread > 0 && <span className="inbox-badge" aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}
+  </button>;
+}
+
+function InboxDialog({ inbox }) {
+  if (!inbox.open) return null;
+  return <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) inbox.close(); }}>
+    <section className="dashboard-panel detail-view message-dialog inbox-dialog" role="dialog" aria-modal="true" aria-labelledby="inbox-title">
+      <div className="panel-heading"><div><p className="eyebrow">FIRSTGEAR</p><h2 id="inbox-title">Inbox</h2></div><button className="dialog-close" type="button" onClick={inbox.close} aria-label="Close inbox">×</button></div>
+      {inbox.loading && <p className="muted" role="status">Loading inbox...</p>}
+      {inbox.error && <p className="form-error" role="alert">{inbox.error} <button className="text-button" type="button" onClick={inbox.show}>Try again</button></p>}
+      <div className="detail-list">{inbox.notifications.length ? inbox.notifications.map((notification) => <div className="notification-item" key={notification.id}><strong>{notification.title}</strong><p>{notification.message}</p><span>{new Date(notification.created_at).toLocaleString()}</span></div>) : !inbox.loading && !inbox.error && <p className="muted">Your inbox is empty.</p>}</div>
+    </section>
+  </div>;
+}
+
 function NotificationsPanel() {
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -885,6 +954,7 @@ function NotificationsPanel() {
 }
 
 function InstructorDashboard({ contact, user, onSignOut }) {
+  const inbox = useInbox();
   const [overview, setOverview] = useState(null);
   const [activeTab, setActiveTab] = useState('home');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -963,12 +1033,14 @@ function InstructorDashboard({ contact, user, onSignOut }) {
           <button className={activeTab === 'students' ? 'active' : ''} type="button" onClick={() => setActiveTab('students')}>Students</button>
         </nav>
         <div className="profile-actions" ref={menuRef}>
+          <InboxButton inbox={inbox} />
           <button className="user-menu-button" type="button" aria-label="Open user menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
             <span className="user-avatar">{profile.profile_image ? <img src={profile.profile_image} alt="" /> : identity.slice(0, 2).toUpperCase()}</span><span className="burger-icon"><i /><i /><i /></span>
           </button>
-          {menuOpen && <div className="user-menu"><strong>{identity}</strong><span>{contact}</span><button type="button" onClick={() => { setActiveTab('account'); setMenuOpen(false); }}>Profile</button><button type="button" onClick={() => { setMenuOpen(false); setActionMessage('Your instructor inbox is up to date.'); }}>Inbox</button><button type="button" onClick={() => { setMenuOpen(false); setActionMessage('Instructor help is available from the support centre.'); }}>Help</button><button type="button" onClick={() => { setMenuOpen(false); setActionMessage('Safety guidance and driving support are available here.'); }}>Safety</button><button type="button" onClick={onSignOut}>Sign out</button></div>}
+          {menuOpen && <div className="user-menu"><strong>{identity}</strong><span>{contact}</span><button type="button" onClick={() => { setActiveTab('account'); setMenuOpen(false); }}>Profile</button><button type="button" onClick={() => { setMenuOpen(false); inbox.show(); }}>Inbox</button><button type="button" onClick={() => { setMenuOpen(false); setActionMessage('Instructor help is available from the support centre.'); }}>Help</button><button type="button" onClick={() => { setMenuOpen(false); setActionMessage('Safety guidance and driving support are available here.'); }}>Safety</button><button type="button" onClick={onSignOut}>Sign out</button></div>}
         </div>
       </header>
+      <InboxDialog inbox={inbox} />
       <div className="dashboard-content">
         {actionMessage && <div className="action-message" role="status">{actionMessage}<button type="button" onClick={() => setActionMessage('')}>×</button></div>}
         {activeTab === 'home' && <>
@@ -1161,7 +1233,12 @@ function InstructorStudents({ bookings }) {
   const [page, setPage] = useState(1);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [message, setMessage] = useState('');
+  const [messageError, setMessageError] = useState('');
   const [sending, setSending] = useState(false);
+  useEffect(() => {
+    setMessage('');
+    setMessageError('');
+  }, [selectedStudent?.student_id]);
   const students = [...new Map(bookings.map((booking) => [booking.student_id, booking])).values()];
   const filtered = students.filter((student) => `${student.student_name} ${student.student_contact}`.toLowerCase().includes(query.toLowerCase()));
   const pageSize = 5;
@@ -1174,6 +1251,7 @@ function InstructorStudents({ bookings }) {
   const sendMessage = async (event) => {
     event.preventDefault();
     setSending(true);
+    setMessageError('');
     try {
       const response = await fetch(`${API_BASE}/api/instructor/messages`, {
         method: 'POST',
@@ -1186,15 +1264,16 @@ function InstructorStudents({ bookings }) {
       setSelectedStudent(null);
       setMessage('');
     } catch (error) {
-      setMessage(error.message);
+      setMessageError(error.message);
     } finally {
       setSending(false);
     }
   };
-  return <section className="app-view students-view"><p className="eyebrow">STUDENTS</p><h1>My students</h1><p className="view-intro">Search and manage students assigned to your lessons.</p><div className="student-toolbar"><label className="search-field" htmlFor="student-search"><span>⌕</span><input id="student-search" type="search" placeholder="Search students" value={query} onChange={changeQuery} /></label><span className="muted">{filtered.length} student{filtered.length === 1 ? '' : 's'}</span></div><div className="dashboard-panel student-list">{visible.length ? visible.map((student) => <button className="student-row" type="button" key={student.student_id} onClick={() => setSelectedStudent(student)}><span className="student-avatar-small">{student.student_name.slice(0, 2).toUpperCase()}</span><span className="student-row-info"><strong>{student.student_name}</strong><small>{student.student_contact}</small></span><span className="student-row-arrow">›</span></button>) : <p className="muted">No students found.</p>}<div className="pagination"><button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page} of {pageCount}</span><button type="button" disabled={page === pageCount} onClick={() => setPage(page + 1)}>Next</button></div></div>{selectedStudent && <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedStudent(null); }}><section className="dashboard-panel detail-view message-dialog" role="dialog" aria-modal="true"><div className="panel-heading"><div><p className="eyebrow">STUDENT</p><h2>{selectedStudent.student_name}</h2></div><button className="dialog-close" type="button" onClick={() => setSelectedStudent(null)} aria-label="Close student dialog">×</button></div><p className="muted">{selectedStudent.student_contact}</p><p className="muted">Assigned lesson: {selectedStudent.lesson_type}</p><form className="message-form" onSubmit={sendMessage}><label htmlFor="student-message">Message student</label><textarea id="student-message" placeholder={`Message ${selectedStudent.student_name}`} value={message} onChange={(event) => setMessage(event.target.value)} required /><button className="book-button" type="submit" disabled={sending}>{sending ? 'Sending...' : 'Send message'}</button></form></section></div>}</section>;
+  return <section className="app-view students-view"><p className="eyebrow">STUDENTS</p><h1>My students</h1><p className="view-intro">Search and manage students assigned to your lessons.</p><div className="student-toolbar"><label className="search-field" htmlFor="student-search"><span>⌕</span><input id="student-search" type="search" placeholder="Search students" value={query} onChange={changeQuery} /></label><span className="muted">{filtered.length} student{filtered.length === 1 ? '' : 's'}</span></div><div className="dashboard-panel student-list">{visible.length ? visible.map((student) => <button className="student-row" type="button" key={student.student_id} onClick={() => { setMessageError(''); setSelectedStudent(student); }}><span className="student-avatar-small">{student.student_name.slice(0, 2).toUpperCase()}</span><span className="student-row-info"><strong>{student.student_name}</strong><small>{student.student_contact}</small></span><span className="student-row-arrow">›</span></button>) : <p className="muted">No students found.</p>}<div className="pagination"><button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page} of {pageCount}</span><button type="button" disabled={page === pageCount} onClick={() => setPage(page + 1)}>Next</button></div></div>{selectedStudent && <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedStudent(null); }}><section className="dashboard-panel detail-view message-dialog" role="dialog" aria-modal="true"><div className="panel-heading"><div><p className="eyebrow">STUDENT</p><h2>{selectedStudent.student_name}</h2></div><button className="dialog-close" type="button" onClick={() => setSelectedStudent(null)} aria-label="Close student dialog">×</button></div><p className="muted">{selectedStudent.student_contact}</p><p className="muted">Assigned lesson: {selectedStudent.lesson_type}</p><form className="message-form" onSubmit={sendMessage}><label htmlFor="student-message">Message student</label><textarea id="student-message" placeholder={`Message ${selectedStudent.student_name}`} value={message} onChange={(event) => setMessage(event.target.value)} maxLength={2000} required />{messageError && <p className="form-error" role="alert">{messageError}</p>}<button className="book-button" type="submit" disabled={sending}>{sending ? 'Sending...' : 'Send message'}</button></form></section></div>}</section>;
 }
 
 function StudentDashboard({ contact, onSignOut }) {
+  const inbox = useInbox();
   const [overview, setOverview] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [actionMessage, setActionMessage] = useState('');
@@ -1208,6 +1287,9 @@ function StudentDashboard({ contact, onSignOut }) {
   const [rescheduleDate, setRescheduleDate] = useState('');
   const [rescheduleTime, setRescheduleTime] = useState('10:00');
   const [activePanel, setActivePanel] = useState(null);
+  const [instructorMessage, setInstructorMessage] = useState('');
+  const [messageError, setMessageError] = useState('');
+  const [messageSending, setMessageSending] = useState(false);
   const [paymentReference, setPaymentReference] = useState('');
   const [paymentReferenceStatus, setPaymentReferenceStatus] = useState('');
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
@@ -1271,14 +1353,33 @@ function StudentDashboard({ contact, onSignOut }) {
     if (tab === 'book') setActionMessage('Lesson booking is ready.');
     if (tab === 'activity') setActionMessage(`${overview.bookings.length} lesson booking(s) loaded from PostgreSQL.`);
   };
-  const openPanel = (panel) => {
-    setActiveTab('home');
-    setUserMenuOpen(false);
-    setActivePanel(panel);
-  };
   const menuAction = (action) => {
     setUserMenuOpen(false);
     action();
+  };
+  const sendInstructorMessage = async (event) => {
+    event.preventDefault();
+    setMessageError('');
+    if (!lesson?.instructor_id) {
+      setMessageError('An instructor must be assigned before you can send a message.');
+      return;
+    }
+    setMessageSending(true);
+    try {
+      const response = await fetch(`${API_BASE}/api/student/messages`, {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ booking_id: lesson.id, message: instructorMessage }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Unable to send your message.');
+      setInstructorMessage('');
+      setActivePanel(null);
+      setActionMessage(`Message sent to ${instructor}.`);
+    } catch (error) {
+      setMessageError(error.message);
+    } finally {
+      setMessageSending(false);
+    }
   };
   const submitPaymentReference = (event) => {
     event.preventDefault();
@@ -1401,6 +1502,7 @@ function StudentDashboard({ contact, onSignOut }) {
           <button className={activeTab === 'payments' ? 'active' : ''} type="button" onClick={() => selectTab('payments')}>Payments</button>
         </nav>
         <div className="profile-actions" ref={menuRef}>
+          <InboxButton inbox={inbox} />
           <button
             className="user-menu-button"
             type="button"
@@ -1416,7 +1518,7 @@ function StudentDashboard({ contact, onSignOut }) {
               <strong>{identity}</strong>
               <span>{contact}</span>
               <button type="button" onClick={() => menuAction(() => setActiveTab('account'))}>Profile</button>
-              <button type="button" onClick={() => menuAction(() => openPanel('notifications'))}>Inbox</button>
+              <button type="button" onClick={() => menuAction(inbox.show)}>Inbox</button>
               <button type="button" onClick={() => menuAction(() => selectTab('payments'))}>Wallet</button>
               <button type="button" onClick={() => menuAction(() => showAction('FirstGear help is available from the support centre.'))}>Help</button>
               <button type="button" onClick={() => menuAction(() => showAction('Safety guidance and driving support are available here.'))}>Safety</button>
@@ -1425,6 +1527,7 @@ function StudentDashboard({ contact, onSignOut }) {
           )}
         </div>
       </header>
+      <InboxDialog inbox={inbox} />
 
       <div className="dashboard-content">
         {activeTab === 'home' && (
@@ -1451,7 +1554,7 @@ function StudentDashboard({ contact, onSignOut }) {
           </article>
           <article className="stat-card accent-card">
             <span className="stat-icon">★</span>
-            <div><strong>{overview.notifications.length}</strong><span>Notifications</span></div>
+            <div><strong>{inbox.notifications.length}</strong><span>Notifications</span></div>
           </article>
         </section>
 
@@ -1528,8 +1631,8 @@ function StudentDashboard({ contact, onSignOut }) {
         </section>
         <section className="notification-strip">
           <div className="notification-bell">!</div>
-          <div><strong>{overview.notifications.length ? overview.notifications[0].title : 'You are all set'}</strong><p>{overview.notifications.length ? overview.notifications[0].message : 'Your FirstGear account is up to date. We will notify you about upcoming lessons.'}</p></div>
-          <button className="text-button" type="button" onClick={() => setActivePanel('notifications')}>View notifications →</button>
+          <div><strong>{inbox.notifications.length ? inbox.notifications[0].title : 'You are all set'}</strong><p>{inbox.notifications.length ? inbox.notifications[0].message : 'Your FirstGear account is up to date. We will notify you about upcoming lessons.'}</p></div>
+          <button className="text-button" type="button" onClick={inbox.show}>View notifications →</button>
         </section>
         {activePanel && (
           <section className={['message', 'instructor'].includes(activePanel) ? 'dialog-backdrop' : ''} onMouseDown={(event) => {
@@ -1542,20 +1645,19 @@ function StudentDashboard({ contact, onSignOut }) {
                 {activePanel === 'instructor' && 'Instructor profile'}
                 {activePanel === 'payments' && 'Payment history'}
                 {activePanel === 'history' && 'All lesson history'}
-                {activePanel === 'notifications' && 'Notifications'}
               </h2></div>
               <button className="dialog-close" type="button" onClick={() => setActivePanel(null)} aria-label="Close panel">×</button>
             </div>
             {activePanel === 'message' && (
-              <form className="message-form" onSubmit={(event) => { event.preventDefault(); setActionMessage(`Message sent to ${instructor}.`); setActivePanel(null); }}>
+              <form className="message-form" onSubmit={sendInstructorMessage}>
                 <p className="muted">Ask a question about your next lesson or let your instructor know what you need.</p>
-                <textarea aria-label="Message to instructor" placeholder={`Message ${instructor}`} required />
-                <button className="book-button" type="submit">Send message</button>
+                <textarea aria-label="Message to instructor" placeholder={`Message ${instructor}`} value={instructorMessage} onChange={(event) => setInstructorMessage(event.target.value)} maxLength={2000} required />
+                {messageError && <p className="form-error" role="alert">{messageError}</p>}
+                <button className="book-button" type="submit" disabled={messageSending}>{messageSending ? 'Sending...' : 'Send message'}</button>
               </form>
             )}
             {activePanel === 'instructor' && <div className="profile-detail"><span className="large-avatar">{instructor.slice(0, 2).toUpperCase()}</span><h3>{instructor}</h3><p>{lesson?.instructor_bio || 'Experienced FirstGear driving instructor.'}</p><p className="muted">Assigned to your upcoming lessons.</p><button className="book-button" type="button" onClick={() => setActivePanel('message')}>Message {instructor}</button></div>}
             {activePanel === 'history' && <div className="detail-list">{overview.bookings.length ? overview.bookings.map((booking) => <div className="detail-row" key={booking.id}><span>{new Date(booking.starts_at).toLocaleDateString()}</span><strong>{booking.lesson_type}</strong><span className="status-pill">{booking.status}</span></div>) : <p className="muted">No lesson history yet.</p>}</div>}
-            {activePanel === 'notifications' && <div className="detail-list">{overview.notifications.length ? overview.notifications.map((notification) => <div className="notification-item" key={notification.id}><strong>{notification.title}</strong><p>{notification.message}</p><span>{new Date(notification.created_at).toLocaleDateString()}</span></div>) : <p className="muted">You have no notifications.</p>}</div>}
           </section>
           </section>
         )}
@@ -1670,7 +1772,7 @@ function StudentDashboard({ contact, onSignOut }) {
               <div><h2>{overview.profile?.display_name || 'Student'}</h2><p>{contact}</p></div>
             </div>
             <div className="account-links">
-              <button type="button" onClick={() => showAction('Your inbox is up to date.')}>Inbox <span>›</span></button>
+              <button type="button" onClick={inbox.show}>Inbox <span>›</span></button>
               <button type="button" onClick={() => selectTab('payments')}>Wallet <span>›</span></button>
               <button type="button" onClick={() => showAction('FirstGear help is available from the support centre.')}>Help <span>›</span></button>
               <button type="button" onClick={() => showAction('Safety guidance and driving support are available here.')}>Safety <span>›</span></button>

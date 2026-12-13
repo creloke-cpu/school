@@ -15,6 +15,15 @@ router.get('/instructors/:instructorId/availability', asyncHandler(async (req, r
   res.json((await pool.query('SELECT * FROM instructor_availability WHERE instructor_id=$1 AND available=true ORDER BY weekday,start_time', [parsed.data])).rows);
 }));
 router.get('/notifications', requireAuth, asyncHandler(async (req, res) => res.json((await pool.query('SELECT * FROM notifications WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100', [req.user.id])).rows)));
+router.patch('/notifications/read', requireAuth, asyncHandler(async (req, res) => {
+  const data = body(z.object({ ids: z.array(z.number().int().positive()).min(1).max(100) }), req, res);
+  if (!data) return;
+  const { rowCount } = await pool.query(
+    'UPDATE notifications SET read_at=NOW() WHERE user_id=$1 AND id=ANY($2::int[]) AND read_at IS NULL',
+    [req.user.id, data.ids],
+  );
+  res.json({ updated: rowCount });
+}));
 router.get('/push/public-key', requireAuth, (req, res) => res.json({ publicKey: pushPublicKey() }));
 router.post('/push/subscriptions', requireAuth, asyncHandler(async (req, res) => {
   const data = body(z.object({
@@ -238,6 +247,22 @@ router.post('/instructor/messages', requireAuth, requireRole('instructor','admin
     `INSERT INTO notifications(user_id,title,message) VALUES($1,$2,$3) RETURNING id,title,message,created_at`,
     [student.id, `Message from ${req.user.display_name}`, data.message],
   );
+  res.status(201).json(rows[0]);
+}));
+router.post('/student/messages', requireAuth, requireRole('student'), asyncHandler(async (req, res) => {
+  const data = body(z.object({
+    booking_id: z.number().int().positive(),
+    message: z.string().trim().min(1).max(2000),
+  }), req, res); if (!data) return;
+  const { rows } = await pool.query(
+    `INSERT INTO notifications(user_id,title,message)
+     SELECT b.instructor_id,$3,$4
+     FROM bookings b JOIN users instructor ON instructor.id=b.instructor_id AND instructor.active=true
+     WHERE b.id=$1 AND b.student_id=$2 AND b.status IN ('pending','confirmed')
+     RETURNING id,title,message,created_at`,
+    [data.booking_id, req.user.id, `Message from ${req.user.display_name}`, data.message],
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'No instructor is assigned to this active lesson.' });
   res.status(201).json(rows[0]);
 }));
 router.get('/instructor/overview', requireAuth, requireRole('instructor','admin'), asyncHandler(async (req, res) => {

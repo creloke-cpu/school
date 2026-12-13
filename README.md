@@ -105,6 +105,11 @@ The backend runs the reminder and delivery worker once per minute; it must
 remain running for timely delivery. Delivery depends on Google and device
 settings and cannot be guaranteed.
 
+Students and instructors can open the inbox from the envelope icon. Its badge
+shows unread updates; opening the inbox marks the displayed updates as read.
+Students can message the instructor assigned to their next active lesson, and
+instructors can message students from their student list.
+
 For the Google Play TWA package, `/.well-known/assetlinks.json` associates the
 site with `com.firstgear.drivingschool`. If Google Play App Signing is enabled,
 add the Play Console app-signing certificate fingerprint to this file after
