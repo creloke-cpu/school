@@ -1,0 +1,2 @@
+ALTER TABLE notifications
+  ADD COLUMN sender_id INTEGER REFERENCES users(id) ON DELETE SET NULL;

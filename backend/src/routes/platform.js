@@ -24,6 +24,48 @@ router.patch('/notifications/read', requireAuth, asyncHandler(async (req, res) =
   );
   res.json({ updated: rowCount });
 }));
+router.get('/notifications/:notificationId/reply-recipients', requireAuth, asyncHandler(async (req, res) => {
+  const notificationId = id.safeParse(req.params.notificationId);
+  if (!notificationId.success) return res.status(400).json({ error: 'Invalid notification id.' });
+  const { rows } = await pool.query(
+    `SELECT u.id,u.display_name,MAX(b.starts_at) AS latest_lesson
+     FROM notifications n
+     JOIN bookings b ON b.student_id=n.user_id OR b.instructor_id=n.user_id
+     JOIN users u ON u.id=CASE WHEN b.student_id=n.user_id THEN b.instructor_id ELSE b.student_id END AND u.active=true
+     WHERE n.id=$1 AND n.user_id=$2 AND n.sender_id IS NULL AND n.title LIKE 'Message from %' AND u.id<>n.user_id
+     GROUP BY u.id,u.display_name
+     ORDER BY u.display_name,u.id`,
+    [notificationId.data, req.user.id],
+  );
+  res.json(rows);
+}));
+router.post('/notifications/:notificationId/reply', requireAuth, asyncHandler(async (req, res) => {
+  const notificationId = id.safeParse(req.params.notificationId);
+  const data = body(z.object({
+    message: z.string().trim().min(1).max(2000),
+    recipient_id: z.number().int().positive().optional(),
+  }), req, res);
+  if (!notificationId.success) return res.status(400).json({ error: 'Invalid notification id.' });
+  if (!data) return;
+  const { rows } = await pool.query(
+    `INSERT INTO notifications(user_id,title,message,sender_id)
+     SELECT recipient.id,$3,$4,$2
+     FROM notifications n JOIN users recipient ON recipient.id=COALESCE(n.sender_id,$5) AND recipient.active=true
+     WHERE n.id=$1 AND n.user_id=$2 AND recipient.id<>$2
+       AND (n.sender_id IS NULL OR $5::int IS NULL OR n.sender_id=$5)
+       AND (n.sender_id IS NOT NULL OR (
+         n.title LIKE 'Message from %' AND EXISTS (
+           SELECT 1 FROM bookings b
+           WHERE (b.student_id=$2 AND b.instructor_id=recipient.id)
+              OR (b.instructor_id=$2 AND b.student_id=recipient.id)
+         )
+       ))
+     RETURNING id,title,message,created_at`,
+    [notificationId.data, req.user.id, `Message from ${req.user.display_name}`, data.message, data.recipient_id || null],
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'This message cannot be replied to.' });
+  res.status(201).json(rows[0]);
+}));
 router.get('/push/public-key', requireAuth, (req, res) => res.json({ publicKey: pushPublicKey() }));
 router.post('/push/subscriptions', requireAuth, asyncHandler(async (req, res) => {
   const data = body(z.object({
@@ -244,8 +286,8 @@ router.post('/instructor/messages', requireAuth, requireRole('instructor','admin
   )).rows[0];
   if (!student) return res.status(404).json({ error: 'Student not found in your lessons.' });
   const { rows } = await pool.query(
-    `INSERT INTO notifications(user_id,title,message) VALUES($1,$2,$3) RETURNING id,title,message,created_at`,
-    [student.id, `Message from ${req.user.display_name}`, data.message],
+    `INSERT INTO notifications(user_id,title,message,sender_id) VALUES($1,$2,$3,$4) RETURNING id,title,message,created_at`,
+    [student.id, `Message from ${req.user.display_name}`, data.message, req.user.id],
   );
   res.status(201).json(rows[0]);
 }));
@@ -255,8 +297,8 @@ router.post('/student/messages', requireAuth, requireRole('student'), asyncHandl
     message: z.string().trim().min(1).max(2000),
   }), req, res); if (!data) return;
   const { rows } = await pool.query(
-    `INSERT INTO notifications(user_id,title,message)
-     SELECT b.instructor_id,$3,$4
+    `INSERT INTO notifications(user_id,title,message,sender_id)
+     SELECT b.instructor_id,$3,$4,$2
      FROM bookings b JOIN users instructor ON instructor.id=b.instructor_id AND instructor.active=true
      WHERE b.id=$1 AND b.student_id=$2 AND b.status IN ('pending','confirmed')
      RETURNING id,title,message,created_at`,

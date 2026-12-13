@@ -860,6 +860,80 @@ function InboxButton({ inbox }) {
   </button>;
 }
 
+function InboxItem({ notification }) {
+  const [replying, setReplying] = useState(false);
+  const [reply, setReply] = useState('');
+  const [sending, setSending] = useState(false);
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  const [recipients, setRecipients] = useState([]);
+  const [recipientId, setRecipientId] = useState('');
+  const [loadingRecipients, setLoadingRecipients] = useState(false);
+
+  const openReply = async () => {
+    setStatus('');
+    setError('');
+    setReplying(true);
+    if (notification.sender_id) return;
+    setLoadingRecipients(true);
+    try {
+      const response = await fetch(`${API_BASE}/api/notifications/${notification.id}/reply-recipients`, { credentials: 'include' });
+      if (!response.ok) throw new Error('Unable to load recipients.');
+      setRecipients(await response.json());
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoadingRecipients(false);
+    }
+  };
+
+  const sendReply = async (event) => {
+    event.preventDefault();
+    setSending(true);
+    setStatus('');
+    setError('');
+    try {
+      const response = await fetch(`${API_BASE}/api/notifications/${notification.id}/reply`, {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: reply,
+          ...(!notification.sender_id && recipientId ? { recipient_id: Number(recipientId) } : {}),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Unable to send your reply.');
+      setReply('');
+      setReplying(false);
+      setStatus('Reply sent.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return <div className="notification-item">
+    <strong>{notification.title}</strong><p>{notification.message}</p><span>{new Date(notification.created_at).toLocaleString()}</span>
+    {(notification.sender_id || notification.title.startsWith('Message from ')) && !replying && <button className="text-button inbox-reply-button" type="button" onClick={openReply}>Reply</button>}
+    {replying && <form className="message-form inbox-reply-form" onSubmit={sendReply}>
+      {!notification.sender_id && <>
+        <p className="muted">The sender of this older message was not recorded. Choose who should receive your reply.</p>
+        <label htmlFor={`recipient-${notification.id}`}>Choose the recipient for this older message</label>
+        <select id={`recipient-${notification.id}`} value={recipientId} onChange={(event) => setRecipientId(event.target.value)} required disabled={loadingRecipients || !recipients.length}>
+          <option value="">{loadingRecipients ? 'Loading recipients...' : 'Select a recipient'}</option>
+          {recipients.map((recipient) => <option key={recipient.id} value={recipient.id}>{recipient.display_name} (lesson {new Date(recipient.latest_lesson).toLocaleDateString('en-GB')})</option>)}
+        </select>
+        {!loadingRecipients && !error && !recipients.length && <p className="muted">No connected recipients found. Ask them to send a new message.</p>}
+      </>}
+      <label htmlFor={`reply-${notification.id}`}>Your reply</label>
+      <textarea id={`reply-${notification.id}`} value={reply} onChange={(event) => setReply(event.target.value)} maxLength={2000} required />
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div><button className="book-button compact" type="submit" disabled={sending || (!notification.sender_id && (!recipientId || loadingRecipients))}>{sending ? 'Sending...' : 'Send reply'}</button> <button className="text-button" type="button" onClick={() => { setReplying(false); setError(''); }} disabled={sending}>Cancel</button></div>
+    </form>}
+    {status && <p className="form-success" role="status">{status}</p>}
+  </div>;
+}
+
 function InboxDialog({ inbox }) {
   if (!inbox.open) return null;
   return <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) inbox.close(); }}>
@@ -867,7 +941,7 @@ function InboxDialog({ inbox }) {
       <div className="panel-heading"><div><p className="eyebrow">FIRSTGEAR</p><h2 id="inbox-title">Inbox</h2></div><button className="dialog-close" type="button" onClick={inbox.close} aria-label="Close inbox">×</button></div>
       {inbox.loading && <p className="muted" role="status">Loading inbox...</p>}
       {inbox.error && <p className="form-error" role="alert">{inbox.error} <button className="text-button" type="button" onClick={inbox.show}>Try again</button></p>}
-      <div className="detail-list">{inbox.notifications.length ? inbox.notifications.map((notification) => <div className="notification-item" key={notification.id}><strong>{notification.title}</strong><p>{notification.message}</p><span>{new Date(notification.created_at).toLocaleString()}</span></div>) : !inbox.loading && !inbox.error && <p className="muted">Your inbox is empty.</p>}</div>
+      <div className="detail-list">{inbox.notifications.length ? inbox.notifications.map((notification) => <InboxItem notification={notification} key={notification.id} />) : !inbox.loading && !inbox.error && <p className="muted">Your inbox is empty.</p>}</div>
     </section>
   </div>;
 }

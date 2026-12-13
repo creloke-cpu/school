@@ -882,6 +882,15 @@ input[aria-invalid='true'] {
   font-size: 0.75rem;
 }
 
+.inbox-reply-button {
+  display: block;
+  margin-top: 8px;
+}
+
+.inbox-reply-form {
+  margin-top: 12px;
+}
+
 .dialog-close {
   border: 0;
   color: #536078;

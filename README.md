@@ -108,7 +108,9 @@ settings and cannot be guaranteed.
 Students and instructors can open the inbox from the envelope icon. Its badge
 shows unread updates; opening the inbox marks the displayed updates as read.
 Students can message the instructor assigned to their next active lesson, and
-instructors can message students from their student list.
+instructors can message students from their student list. Messages can be
+answered directly from the inbox. For older messages without a recorded sender,
+the user must choose the recipient from their connected students or instructors.
 
 For the Google Play TWA package, `/.well-known/assetlinks.json` associates the
 site with `com.firstgear.drivingschool`. If Google Play App Signing is enabled,
