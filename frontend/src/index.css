@@ -304,6 +304,9 @@ input[aria-invalid='true'] {
 }
 
 .dashboard-header {
+  position: sticky;
+  top: 0;
+  z-index: 11;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2792,6 +2795,20 @@ button:active:not(:disabled) {
     -webkit-user-select: none;
     user-select: none;
     -webkit-touch-callout: none;
+  }
+
+  .dashboard-header {
+    top: env(safe-area-inset-top);
+  }
+
+  .dashboard-header::before {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    height: env(safe-area-inset-top);
+    background: #000;
   }
 
   input,
