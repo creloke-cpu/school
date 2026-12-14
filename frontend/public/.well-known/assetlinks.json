@@ -7,8 +7,9 @@
       "namespace": "android_app",
       "package_name": "com.firstgear.drivingschool",
       "sha256_cert_fingerprints": [
-        "8E:FC:11:AD:79:21:E7:67:40:48:5B:0B:52:97:06:CE:A4:16:05:5B:70:70:7D:C2:4E:A3:F0:E7:        A0:2B:A0:0A",
-                "7D:B8:7F:DD:96:59:66:D5:DE:D1:D3:FF:E3:2D:D0:C2:7A:43:5A:6A:5F:D3:AF:CC:89:74:A0:25:AF:97:B1:96"      ]
+        "8E:FC:11:AD:79:21:E7:67:40:48:5B:0B:52:97:06:CE:A4:16:05:5B:70:70:7D:C2:4E:A3:F0:        E7:A0:2B:A0:0A",
+                "7D:B8:7F:DD:96:59:66:D5:DE:D1:D3:FF:E3:2D:D0:C2:7A:43:5A:6A:5F:D3:AF:CC:89:74:A0:25:AF:97:B1:96"
+              ]
     }
   }
 ]
