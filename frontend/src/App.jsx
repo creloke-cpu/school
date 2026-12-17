@@ -1227,7 +1227,7 @@ function InstructorDashboard({ contact, user, onSignOut }) {
           </section>
         )}
       </div>
-      <nav className="floating-nav" aria-label="Main navigation">{nav.map(([tab, Icon, label]) => <button className={activeTab === tab ? 'active' : ''} type="button" key={tab} onClick={() => setActiveTab(tab)}><Icon size={20} strokeWidth={2} aria-hidden="true" /><small>{label}</small></button>)}</nav>
+      <nav className="floating-nav" aria-label="Main navigation">{nav.map(([tab, Icon, label]) => <button className={activeTab === tab ? 'active' : ''} aria-current={activeTab === tab ? 'page' : undefined} type="button" key={tab} onClick={() => setActiveTab(tab)}><Icon size={20} strokeWidth={2} aria-hidden="true" /><small>{label}</small></button>)}</nav>
       <PortalFooter />
     </main>
   );
@@ -1981,16 +1981,16 @@ function StudentDashboard({ contact, onSignOut }) {
         )}
       </div>
       <nav className="bottom-nav" aria-label="Main navigation">
-        <button className={activeTab === 'home' ? 'active' : ''} type="button" onClick={() => selectTab('home')}>
+        <button className={activeTab === 'home' ? 'active' : ''} aria-current={activeTab === 'home' ? 'page' : undefined} type="button" onClick={() => selectTab('home')}>
           <Home className="nav-icon" size={20} strokeWidth={2} aria-hidden="true" /><span>Home</span>
         </button>
-        <button className={activeTab === 'book' ? 'active' : ''} type="button" onClick={() => selectTab('book')}>
+        <button className={activeTab === 'book' ? 'active' : ''} aria-current={activeTab === 'book' ? 'page' : undefined} type="button" onClick={() => selectTab('book')}>
           <Plus className="nav-icon" size={20} strokeWidth={2} aria-hidden="true" /><span>Book</span>
         </button>
-        <button className={activeTab === 'activity' ? 'active' : ''} type="button" onClick={() => selectTab('activity')}>
+        <button className={activeTab === 'activity' ? 'active' : ''} aria-current={activeTab === 'activity' ? 'page' : undefined} type="button" onClick={() => selectTab('activity')}>
           <Activity className="nav-icon" size={20} strokeWidth={2} aria-hidden="true" /><span>Activity</span>
         </button>
-        <button className={activeTab === 'account' ? 'active' : ''} type="button" onClick={() => selectTab('account')}>
+        <button className={activeTab === 'account' ? 'active' : ''} aria-current={activeTab === 'account' ? 'page' : undefined} type="button" onClick={() => selectTab('account')}>
           <UserRound className="nav-icon" size={20} strokeWidth={2} aria-hidden="true" /><span>Account</span>
         </button>
       </nav>

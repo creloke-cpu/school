@@ -3196,22 +3196,6 @@ button:active:not(:disabled) {
     font-size: 0.8rem;
   }
 
-  .bottom-nav,
-  .floating-nav {
-    right: 0;
-    bottom: 0;
-    left: 0;
-    justify-content: space-around;
-    transform: none;
-    border-radius: 0;
-    padding: 7px 4px max(7px, env(safe-area-inset-bottom));
-  }
-
-  .bottom-nav button,
-  .floating-nav button {
-    min-width: 0;
-    flex: 1;
-  }
 }
 
 .portal-page .app-view .portal-heading h1,
@@ -3225,4 +3209,47 @@ button:active:not(:disabled) {
 
 .portal-page .message-dialog {
   border-radius: 18px;
+}
+
+.portal-page.dashboard-page :is(.bottom-nav, .floating-nav) {
+  right: auto;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  z-index: 10;
+  width: min(360px, calc(100% - 32px));
+  justify-content: space-around;
+  transform: translateX(-50%);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 24px;
+  padding: 6px;
+  background: rgba(255, 255, 255, 0.74);
+  box-shadow: 0 8px 24px rgba(23, 35, 51, 0.18);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.portal-page.dashboard-page :is(.bottom-nav, .floating-nav) button {
+  min-width: 0;
+  min-height: 48px;
+  flex: 1;
+  color: #172333;
+  background: transparent;
+}
+
+.portal-page.dashboard-page :is(.bottom-nav, .floating-nav) button:is(.active, :hover) {
+  color: #83121e;
+  background: transparent;
+}
+
+.portal-page :is(.bottom-nav, .floating-nav) button:focus-visible {
+  outline: 2px solid #83121e;
+  outline-offset: -2px;
+}
+
+.portal-page .dashboard-content {
+  padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px));
+}
+
+.portal-page .portal-footer {
+  padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px));
 }
