@@ -2835,3 +2835,236 @@ button:active:not(:disabled) {
     transition-duration: 0.01ms !important;
   }
 }
+
+.home-screen .dashboard-header {
+  color: #fff;
+  background: #273448;
+  border-color: #273448;
+}
+
+.home-screen .dashboard-header .logo,
+.home-screen .dashboard-nav button,
+.home-screen .profile-actions button {
+  color: #fff;
+}
+
+.home-screen .dashboard-nav button.active,
+.home-screen .dashboard-nav button:hover {
+  color: #ffb5bb;
+}
+
+.home-screen .burger-icon i {
+  background: #fff;
+}
+
+.home-screen .profile-actions .user-menu button {
+  color: #536078;
+}
+
+#instructor-availability,
+#progress {
+  scroll-margin-top: 110px;
+}
+
+.home-screen .dashboard-content {
+  max-width: 760px;
+}
+
+.home-hero {
+  border-radius: 20px;
+  padding: 28px 28px 54px;
+  color: #fff;
+  background: #273448;
+}
+
+.home-eyebrow {
+  margin: 0 0 8px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.home-hero .home-eyebrow {
+  color: #c5ceda;
+}
+
+.dashboard-page .home-hero h1 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(1.7rem, 5vw, 2.4rem);
+}
+
+.home-hero > p:last-child {
+  margin: 8px 0 0;
+  color: #d3dae4;
+}
+
+.home-feature {
+  position: relative;
+  margin: -30px 16px 0;
+  border-radius: 16px;
+  padding: 22px;
+  color: #fff;
+  background: #c72b3d;
+  box-shadow: 0 10px 24px rgba(90, 27, 38, 0.16);
+}
+
+.home-feature .home-eyebrow,
+.home-feature > p:not(.home-eyebrow) {
+  color: #fff;
+}
+
+.dashboard-page .home-feature h2 {
+  margin: 0 0 12px;
+  color: #fff;
+  font-size: 1.35rem;
+}
+
+.home-feature > p:not(.home-eyebrow) {
+  margin: 6px 0;
+  font-size: 0.9rem;
+}
+
+.home-feature-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.home-feature-actions button {
+  min-height: 42px;
+  border: 0;
+  border-radius: 9px;
+  padding: 10px 16px;
+  color: #a71f30;
+  background: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.home-feature-actions button + button {
+  color: #fff;
+  background: #931c2b;
+}
+
+.home-shortcuts {
+  margin: 25px 0 0;
+}
+
+.home-shortcuts h2 {
+  margin: 0 0 12px;
+  font-size: 1.05rem;
+}
+
+.home-shortcut-grid,
+.home-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.home-shortcut-grid button {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 10px;
+  min-height: 92px;
+  border: 1px solid #e5e9f2;
+  border-radius: 14px;
+  padding: 14px;
+  color: #293545;
+  background: #fff;
+  text-align: left;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.home-shortcut-grid svg {
+  color: #c72b3d;
+}
+
+.home-summary {
+  margin-top: 20px;
+}
+
+.home-summary div {
+  display: grid;
+  gap: 4px;
+  border: 1px solid #e5e9f2;
+  border-radius: 14px;
+  padding: 14px;
+  background: #fff;
+}
+
+.home-summary strong {
+  font-size: 1.35rem;
+}
+
+.home-summary span {
+  color: #68728a;
+  font-size: 0.75rem;
+}
+
+.home-more {
+  margin-top: 20px;
+}
+
+.home-more summary {
+  border: 1px solid #e5e9f2;
+  border-radius: 12px;
+  padding: 15px;
+  color: #273448;
+  background: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.home-more > .dashboard-grid,
+.home-more > .dashboard-panel,
+.home-more > .notification-strip {
+  margin-top: 16px;
+}
+
+@media (max-width: 760px) {
+  .home-screen .dashboard-content {
+    padding-top: 20px;
+  }
+
+  .home-hero {
+    padding: 22px 20px 50px;
+  }
+
+  .home-feature {
+    margin-right: 10px;
+    margin-left: 10px;
+    padding: 20px;
+  }
+
+  .home-shortcut-grid button,
+  .home-summary div {
+    padding: 10px;
+  }
+
+  .home-shortcut-grid button {
+    font-size: 0.8rem;
+  }
+
+  .bottom-nav,
+  .floating-nav {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    justify-content: space-around;
+    transform: none;
+    border-radius: 0;
+    padding: 7px 4px max(7px, env(safe-area-inset-bottom));
+  }
+
+  .bottom-nav button,
+  .floating-nav button {
+    min-width: 0;
+    flex: 1;
+  }
+}

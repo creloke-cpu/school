@@ -94,8 +94,9 @@ across deployments; changing it requires users to re-enable notifications.
 Restart the service after setting the variables. If they are absent, the app
 continues to work but the notification opt-in reports that push is unavailable.
 
-Signed-in users can enable or disable push on their dashboard and must allow
-notifications on their Android device. The backend stores subscriptions for
+Students and instructors can enable or disable push from the Account section;
+administrators can do so from their overview. They must allow notifications on
+their Android device. The backend stores subscriptions for
 the signed-in session and removes them on sign-out. It sends a generic,
 privacy-preserving notification for booking and payment updates and messages;
 the full update appears in the dashboard. Confirmed lessons generate reminders

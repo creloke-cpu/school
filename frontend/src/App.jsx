@@ -1027,6 +1027,32 @@ function NotificationsPanel() {
   </section>;
 }
 
+function DashboardHomeHero({ role, identity }) {
+  return (
+    <section className="home-hero">
+      <p className="home-eyebrow">{role} dashboard</p>
+      <h1>Hello, {identity}.</h1>
+      <p>{role === 'Student' ? 'Ready for your next drive?' : 'Here is your teaching day.'}</p>
+    </section>
+  );
+}
+
+function DashboardShortcuts({ items }) {
+  return (
+    <section className="home-shortcuts" aria-label="Quick actions">
+      <h2>Quick actions</h2>
+      <div className="home-shortcut-grid">
+        {items.map(({ label, icon: Icon, onClick }) => (
+          <button type="button" key={label} onClick={onClick}>
+            <Icon size={22} aria-hidden="true" />
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function InstructorDashboard({ contact, user, onSignOut }) {
   const inbox = useInbox();
   const [overview, setOverview] = useState(null);
@@ -1035,6 +1061,7 @@ function InstructorDashboard({ contact, user, onSignOut }) {
   const [actionMessage, setActionMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const menuRef = useRef(null);
+  const showAvailabilityRef = useRef(false);
 
   const loadOverview = () => {
     setLoading(true);
@@ -1053,6 +1080,10 @@ function InstructorDashboard({ contact, user, onSignOut }) {
   }, [overview]);
   useEffect(() => {
     setMenuOpen(false);
+    if (activeTab === 'account' && showAvailabilityRef.current) {
+      showAvailabilityRef.current = false;
+      document.getElementById('instructor-availability')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }, [activeTab]);
   useEffect(() => {
     const closeMenu = (event) => {
@@ -1096,9 +1127,13 @@ function InstructorDashboard({ contact, user, onSignOut }) {
   const nextLesson = upcoming[0];
   const initials = (profile.display_name || 'Instructor').slice(0, 2).toUpperCase();
   const nav = [['home', Home, 'Home'], ['schedule', CalendarDays, 'Schedule'], ['students', UsersRound, 'Students'], ['account', UserRound, 'Account']];
+  const showAvailability = () => {
+    showAvailabilityRef.current = true;
+    setActiveTab('account');
+  };
 
   return (
-    <main className="dashboard-page instructor-portal">
+    <main className={`dashboard-page instructor-portal${activeTab === 'home' ? ' home-screen' : ''}`}>
       <header className="dashboard-header">
         <a className="logo" href="/" aria-label="FirstGear home">FIRSTGEAR</a>
         <nav className="dashboard-nav" aria-label="Instructor navigation">
@@ -1118,15 +1153,39 @@ function InstructorDashboard({ contact, user, onSignOut }) {
       <div className="dashboard-content">
         {actionMessage && <div className="action-message" role="status">{actionMessage}<button type="button" onClick={() => setActionMessage('')}>×</button></div>}
         {activeTab === 'home' && <>
-          <NotificationsPanel />
-          <section className="welcome"><div><div className="live-label"><span /> INSTRUCTOR PORTAL</div><h1>Your teaching day</h1><p>Welcome back, {identity}. Here is what is coming up with your students.</p></div><button className="book-button" type="button" onClick={() => setActiveTab('schedule')}>View schedule</button></section>
-          <section className="stats-grid" aria-label="Instructor summary"><article className="stat-card accent-card"><span className="stat-icon">◷</span><div><strong>{overview.stats.upcomingLessons}</strong><span>Upcoming lessons</span></div></article><article className="stat-card accent-card"><span className="stat-icon">●</span><div><strong>{overview.stats.activeStudents}</strong><span>Active students</span></div></article><article className="stat-card accent-card"><span className="stat-icon">★</span><div><strong>{overview.stats.completedLessons}</strong><span>Lessons completed</span></div></article></section>
-          <div className="dashboard-grid"><section className="dashboard-panel next-lesson"><div className="panel-heading"><div><p className="eyebrow">NEXT LESSON</p><h2>{nextLesson?.lesson_type || 'No upcoming lessons'}</h2></div><span className="status-pill">{nextLesson?.status || 'Clear'}</span></div>{nextLesson ? <><div className="lesson-date"><strong>{new Date(nextLesson.starts_at).toLocaleDateString(undefined, { weekday: 'short' }).toUpperCase()}</strong><b>{new Date(nextLesson.starts_at).getDate()}</b><span>{new Date(nextLesson.starts_at).toLocaleDateString(undefined, { month: 'short' }).toUpperCase()}</span></div><div className="lesson-details"><p><strong>{new Date(nextLesson.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – {new Date(nextLesson.ends_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</strong></p><p>Student: {nextLesson.student_name}</p><p>{nextLesson.notes || 'Prepare for your upcoming lesson.'}</p></div><div className="lesson-actions"><button className="book-button" type="button" onClick={() => updateBooking(nextLesson, 'completed')}>Mark completed</button><button className="text-button" type="button" onClick={() => updateBooking(nextLesson, 'cancelled')}>Cancel lesson</button></div></> : <p className="muted">Your schedule is clear.</p>}</section><section className="dashboard-panel"><div className="panel-heading"><div><p className="eyebrow">AVAILABILITY</p><h2>Teaching hours</h2></div><strong>{overview.availability.length}</strong></div><p className="muted">{overview.blocks.length ? `${overview.blocks.length} blocked period(s) coming up.` : 'Block dates or times when you cannot teach.'}</p><button className="text-button" type="button" onClick={() => setActiveTab('account')}>Manage availability →</button></section></div>
-          <section className="dashboard-panel history-panel"><div className="panel-heading"><div><p className="eyebrow">UPCOMING</p><h2>Next students</h2></div><button className="text-button" type="button" onClick={() => setActiveTab('schedule')}>See all →</button></div>{upcoming.slice(0, 3).map((booking) => <div className="history-row" key={booking.id}><span className="history-date">{new Date(booking.starts_at).toLocaleDateString()}</span><strong>{booking.student_name}</strong><span className="history-instructor">{booking.lesson_type}</span><span className="completed">{booking.status}</span></div>)}{!upcoming.length && <p className="muted">No upcoming student lessons.</p>}</section>
+          <DashboardHomeHero role="Instructor" identity={identity} />
+          <section className="home-feature" aria-label="Next lesson">
+            <p className="home-eyebrow">On your schedule</p>
+            <h2>{nextLesson?.lesson_type || 'No upcoming lessons'}</h2>
+            {nextLesson ? <>
+              <p>{new Date(nextLesson.starts_at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · {new Date(nextLesson.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – {new Date(nextLesson.ends_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+              <p>Student: {nextLesson.student_name} · {nextLesson.status}</p>
+              {nextLesson.notes && <p>{nextLesson.notes}</p>}
+              <div className="home-feature-actions">
+                <button type="button" onClick={() => updateBooking(nextLesson, 'completed')}>Mark completed</button>
+                <button type="button" onClick={() => updateBooking(nextLesson, 'cancelled')}>Cancel lesson</button>
+              </div>
+            </> : <p>Your schedule is clear.</p>}
+          </section>
+          <DashboardShortcuts items={[
+            { label: 'Schedule', icon: CalendarDays, onClick: () => setActiveTab('schedule') },
+            { label: 'Students', icon: UsersRound, onClick: () => setActiveTab('students') },
+            { label: 'Availability', icon: Clock3, onClick: showAvailability },
+          ]} />
+          <section className="home-summary" aria-label="Instructor summary">
+            <div><strong>{overview.stats.upcomingLessons}</strong><span>Upcoming lessons</span></div>
+            <div><strong>{overview.stats.activeStudents}</strong><span>Active students</span></div>
+            <div><strong>{overview.stats.completedLessons}</strong><span>Lessons completed</span></div>
+          </section>
+          <details className="home-more">
+            <summary>Availability and upcoming students</summary>
+            <section className="dashboard-panel"><div className="panel-heading"><div><p className="eyebrow">AVAILABILITY</p><h2>Teaching hours</h2></div><strong>{overview.availability.length}</strong></div><p className="muted">{overview.blocks.length ? `${overview.blocks.length} blocked period(s) coming up.` : 'Block dates or times when you cannot teach.'}</p><button className="text-button" type="button" onClick={showAvailability}>Manage availability →</button></section>
+            <section className="dashboard-panel history-panel"><div className="panel-heading"><div><p className="eyebrow">UPCOMING</p><h2>Next students</h2></div><button className="text-button" type="button" onClick={() => setActiveTab('schedule')}>See all →</button></div>{upcoming.slice(0, 3).map((booking) => <div className="history-row" key={booking.id}><span className="history-date">{new Date(booking.starts_at).toLocaleDateString()}</span><strong>{booking.student_name}</strong><span className="history-instructor">{booking.lesson_type}</span><span className="completed">{booking.status}</span></div>)}{!upcoming.length && <p className="muted">No upcoming student lessons.</p>}</section>
+          </details>
         </>}
         {activeTab === 'schedule' && <InstructorSchedule bookings={overview.bookings} onUpdate={updateBooking} onApprovePayment={approvePayment} onMoved={() => { setActionMessage('Lesson moved successfully.'); loadOverview(); }} />}
         {activeTab === 'students' && <InstructorStudents bookings={overview.bookings} />}
-        {activeTab === 'account' && <><ProfileEditor profile={profile} endpoint="/api/profiles/account" onSaved={loadOverview} title="Profile" /><InstructorAccount profile={profile} onSaved={loadOverview} /><InstructorAvailability availability={overview.availability} blocks={overview.blocks} onSaved={loadOverview} /></>}
+        {activeTab === 'account' && <><NotificationsPanel /><ProfileEditor profile={profile} endpoint="/api/profiles/account" onSaved={loadOverview} title="Profile" /><InstructorAccount profile={profile} onSaved={loadOverview} /><div id="instructor-availability"><InstructorAvailability availability={overview.availability} blocks={overview.blocks} onSaved={loadOverview} /></div></>}
       </div>
       <nav className="floating-nav" aria-label="Main navigation">{nav.map(([tab, Icon, label]) => <button className={activeTab === tab ? 'active' : ''} type="button" key={tab} onClick={() => setActiveTab(tab)}><Icon size={20} strokeWidth={2} aria-hidden="true" /><small>{label}</small></button>)}</nav>
       <PortalFooter />
@@ -1373,6 +1432,7 @@ function StudentDashboard({ contact, onSignOut }) {
   const [applicationStatus, setApplicationStatus] = useState('');
   const [applicationSaving, setApplicationSaving] = useState(false);
   const menuRef = useRef(null);
+  const journeyRef = useRef(null);
 
   useEffect(() => {
     fetch(`${API_BASE}/api/student/overview`, { credentials: 'include' })
@@ -1418,7 +1478,10 @@ function StudentDashboard({ contact, onSignOut }) {
   const progressPercent = overview.progress.overallPercent;
   const showAction = (message, target) => {
     setActionMessage(message);
-    if (target) document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (target) {
+      if (journeyRef.current) journeyRef.current.open = true;
+      document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
   };
   const selectTab = (tab) => {
     setActiveTab(tab);
@@ -1566,13 +1629,13 @@ function StudentDashboard({ contact, onSignOut }) {
   };
 
   return (
-    <main className="dashboard-page">
+    <main className={`dashboard-page${activeTab === 'home' ? ' home-screen' : ''}`}>
       <header className="dashboard-header">
         <a className="logo" href="/" aria-label="FirstGear home">FIRSTGEAR</a>
         <nav className="dashboard-nav" aria-label="Student navigation">
           <button className={activeTab === 'home' ? 'active' : ''} type="button" onClick={() => selectTab('home')}>Overview</button>
           <button className={activeTab === 'activity' ? 'active' : ''} type="button" onClick={() => selectTab('activity')}>My lessons</button>
-          <button className={activeTab === 'home' ? 'active' : ''} type="button" onClick={() => { setActiveTab('home'); setActionMessage('Your progress is shown in your overview.'); }}>Progress</button>
+          <button className={activeTab === 'home' ? 'active' : ''} type="button" onClick={() => { setActiveTab('home'); requestAnimationFrame(() => showAction('Your progress is calculated from completed bookings.', 'progress')); }}>Progress</button>
           <button className={activeTab === 'payments' ? 'active' : ''} type="button" onClick={() => selectTab('payments')}>Payments</button>
         </nav>
         <div className="profile-actions" ref={menuRef}>
@@ -1606,48 +1669,25 @@ function StudentDashboard({ contact, onSignOut }) {
       <div className="dashboard-content">
         {activeTab === 'home' && (
           <>
-        <NotificationsPanel />
-        <section className="welcome" id="overview">
-          <div>
-            <div className="live-label"><span /> LIVE STUDENT PORTAL</div>
-            <h1>Your driving journey</h1>
-            <p>Welcome back, {identity}. Here is everything you need for your next lesson.</p>
-          </div>
-          <button className="book-button" type="button" onClick={() => selectTab('book')}>+ Book a lesson</button>
-        </section>
         {actionMessage && <div className="action-message" role="status">{actionMessage}<button type="button" onClick={() => setActionMessage('')}>×</button></div>}
+        <DashboardHomeHero role="Student" identity={identity} />
 
-        <section className="stats-grid" aria-label="Driving progress summary">
-          <article className="stat-card accent-card">
-            <span className="stat-icon">◷</span>
-            <div><strong>{completedLessons}</strong><span>Lessons completed</span></div>
-          </article>
-          <article className="stat-card accent-card">
-            <span className="stat-icon">↗</span>
-            <div><strong>{progressPercent}%</strong><span>Overall progress</span></div>
-          </article>
-          <article className="stat-card accent-card">
-            <span className="stat-icon">★</span>
-            <div><strong>{inbox.notifications.length}</strong><span>Notifications</span></div>
-          </article>
+        <section className="home-feature" id="lessons" aria-label="Next lesson">
+          <p className="home-eyebrow">Coming up</p>
+          <h2>{lesson?.lesson_type || 'No lesson booked'}</h2>
+          {lesson ? <>
+            <p>{new Date(lesson.starts_at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · {new Date(lesson.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – {new Date(lesson.ends_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+            <p>Instructor: {instructor} · {lesson.status}</p>
+            {lesson.notes && <p>{lesson.notes}</p>}
+            <div className="home-feature-actions">
+              <button type="button" onClick={() => setSelectedBooking({ ...lesson, mode: 'details' })}>View details</button>
+              <button type="button" onClick={() => setSelectedBooking({ ...lesson, mode: 'reschedule' })}>Reschedule</button>
+            </div>
+          </> : <>
+            <p>Choose a time that works for you.</p>
+            <div className="home-feature-actions"><button type="button" onClick={() => selectTab('book')}>Book a lesson</button></div>
+          </>}
         </section>
-
-        <div className="dashboard-grid">
-          <section className="dashboard-panel next-lesson" id="lessons">
-            <div className="panel-heading">
-              <div><p className="eyebrow">NEXT LESSON</p><h2>{lesson?.lesson_type || 'No lesson booked'}</h2></div>
-              <span className="status-pill">{lesson?.status || 'Book now'}</span>
-            </div>
-            <div className="lesson-date"><strong>{lesson ? new Date(lesson.starts_at).toLocaleDateString(undefined, { weekday: 'short' }).toUpperCase() : '—'}</strong><b>{lesson ? new Date(lesson.starts_at).getDate() : '—'}</b><span>{lesson ? new Date(lesson.starts_at).toLocaleDateString(undefined, { month: 'short' }).toUpperCase() : ''}</span></div>
-            <div className="lesson-details">
-              <p><strong>{lesson ? `${new Date(lesson.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – ${new Date(lesson.ends_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Choose a time that works for you'}</strong></p>
-              <p>Instructor: {instructor}</p>
-              <p>{lesson?.notes || 'Book your next driving lesson from this portal.'}</p>
-            </div>
-            <div className="lesson-actions">
-              <button className="book-button" type="button" onClick={() => setSelectedBooking({ ...lesson, mode: 'details' })}>View details</button>
-              <button className="text-button" type="button" onClick={() => setSelectedBooking({ ...lesson, mode: 'reschedule' })}>Reschedule</button>
-            </div>
             {selectedBooking && (
               <div className="booking-dialog">
                 <div className="panel-heading">
@@ -1673,8 +1713,19 @@ function StudentDashboard({ contact, onSignOut }) {
                 )}
               </div>
             )}
-          </section>
-
+        <DashboardShortcuts items={[
+          { label: 'Book lesson', icon: Plus, onClick: () => selectTab('book') },
+          { label: 'Messages', icon: Mail, onClick: inbox.show },
+          { label: 'Progress', icon: TrendingUp, onClick: () => showAction('Your progress is calculated from completed bookings.', 'progress') },
+        ]} />
+        <section className="home-summary" aria-label="Driving progress summary">
+          <div><strong>{completedLessons}</strong><span>Lessons completed</span></div>
+          <div><strong>{progressPercent}%</strong><span>Overall progress</span></div>
+          <div><strong>{inbox.notifications.length}</strong><span>Notifications</span></div>
+        </section>
+        <details className="home-more" ref={journeyRef}>
+          <summary>Progress, instructor and history</summary>
+        <div className="dashboard-grid">
           <section className="dashboard-panel progress-panel" id="progress">
             <div className="panel-heading"><div><p className="eyebrow">YOUR PROGRESS</p><h2>Keep moving forward</h2></div><strong className="progress-value">{progressPercent}%</strong></div>
             <div className="progress-track"><span style={{ width: `${progressPercent}%` }} /></div>
@@ -1708,6 +1759,7 @@ function StudentDashboard({ contact, onSignOut }) {
           <div><strong>{inbox.notifications.length ? inbox.notifications[0].title : 'You are all set'}</strong><p>{inbox.notifications.length ? inbox.notifications[0].message : 'Your FirstGear account is up to date. We will notify you about upcoming lessons.'}</p></div>
           <button className="text-button" type="button" onClick={inbox.show}>View notifications →</button>
         </section>
+        </details>
         {activePanel && (
           <section className={['message', 'instructor'].includes(activePanel) ? 'dialog-backdrop' : ''} onMouseDown={(event) => {
             if (['message', 'instructor'].includes(activePanel) && event.target === event.currentTarget) setActivePanel(null);
@@ -1841,6 +1893,7 @@ function StudentDashboard({ contact, onSignOut }) {
             <p className="eyebrow">ACCOUNT</p>
             <h1 id="account-view-title">Your account</h1>
             <p className="view-intro">Manage your FirstGear profile and get support.</p>
+            <NotificationsPanel />
             <div className="account-card">
               <div className="large-avatar">{overview.profile?.profile_image ? <img src={overview.profile.profile_image} alt="" /> : 'S'}</div>
               <div><h2>{overview.profile?.display_name || 'Student'}</h2><p>{contact}</p></div>
