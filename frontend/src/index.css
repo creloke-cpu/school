@@ -1685,6 +1685,151 @@ input[aria-invalid='true'] {
   }
 }
 
+.portal-page .dashboard-content {
+  max-width: 900px;
+}
+
+.portal-heading {
+  margin-bottom: 22px;
+  border-radius: 18px;
+  padding: 24px;
+  color: #fff;
+  background: #273448;
+}
+
+.portal-heading .home-eyebrow {
+  color: #c5ceda;
+}
+
+.dashboard-page .portal-heading h1 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(1.7rem, 5vw, 2.2rem);
+}
+
+.portal-heading > p:last-child {
+  margin: 8px 0 0;
+  color: #d3dae4;
+  line-height: 1.5;
+}
+
+.students-view > .eyebrow,
+.students-view > h1,
+.students-view > .view-intro {
+  margin: 0;
+  padding-right: 24px;
+  padding-left: 24px;
+  color: #fff;
+  background: #273448;
+}
+
+.students-view > .eyebrow {
+  border-radius: 18px 18px 0 0;
+  padding-top: 24px;
+  color: #c5ceda;
+}
+
+.dashboard-page .students-view > h1 {
+  padding-top: 8px;
+  color: #fff;
+  font-size: clamp(1.7rem, 5vw, 2.2rem);
+}
+
+.students-view > .view-intro {
+  border-radius: 0 0 18px 18px;
+  padding-top: 8px;
+  padding-bottom: 24px;
+  color: #d3dae4;
+  line-height: 1.5;
+}
+
+.portal-page :is(.booking-option, .activity-item, .account-card, .student-list, .calendar-card, .schedule-list) {
+  border-radius: 15px;
+  box-shadow: 0 5px 18px rgba(31, 41, 71, 0.06);
+}
+
+.portal-page .booking-option {
+  border-left: 4px solid #c72b3d;
+}
+
+.portal-page .schedule-title {
+  justify-content: flex-start;
+}
+
+.portal-page .student-toolbar {
+  margin-top: 22px;
+}
+
+.portal-section {
+  margin-top: 12px;
+  scroll-margin-top: 110px;
+}
+
+.portal-section > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  border: 1px solid #e5e9f2;
+  border-radius: 12px;
+  padding: 15px 18px;
+  color: #273448;
+  background: #fff;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.portal-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.portal-section > summary::after {
+  content: "+";
+  color: #c72b3d;
+  font-size: 1.3rem;
+}
+
+.portal-section[open] > summary::after {
+  content: "−";
+}
+
+.portal-section > :not(summary) {
+  margin-top: 12px;
+}
+
+.portal-page .account-links {
+  margin-bottom: 18px;
+}
+
+@media (max-width: 760px) {
+  .portal-page .dashboard-content {
+    padding-top: 20px;
+  }
+
+  .portal-heading {
+    padding: 20px;
+  }
+
+  .portal-page .booking-option {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .portal-page .booking-option > div {
+    flex-basis: calc(100% - 80px);
+  }
+
+  .portal-page .booking-option .book-button {
+    width: 100%;
+  }
+
+  .portal-page .calendar-day {
+    min-height: 58px;
+  }
+}
+
 @media (max-width: 480px) {
   .dashboard-content {
     width: min(100% - 28px, 1120px);
@@ -2836,28 +2981,28 @@ button:active:not(:disabled) {
   }
 }
 
-.home-screen .dashboard-header {
+.portal-page .dashboard-header {
   color: #fff;
   background: #273448;
   border-color: #273448;
 }
 
-.home-screen .dashboard-header .logo,
-.home-screen .dashboard-nav button,
-.home-screen .profile-actions button {
+.portal-page .dashboard-header .logo,
+.portal-page .dashboard-nav button,
+.portal-page .profile-actions button {
   color: #fff;
 }
 
-.home-screen .dashboard-nav button.active,
-.home-screen .dashboard-nav button:hover {
+.portal-page .dashboard-nav button.active,
+.portal-page .dashboard-nav button:hover {
   color: #ffb5bb;
 }
 
-.home-screen .burger-icon i {
+.portal-page .burger-icon i {
   background: #fff;
 }
 
-.home-screen .profile-actions .user-menu button {
+.portal-page .profile-actions .user-menu button {
   color: #536078;
 }
 
@@ -3067,4 +3212,17 @@ button:active:not(:disabled) {
     min-width: 0;
     flex: 1;
   }
+}
+
+.portal-page .app-view .portal-heading h1,
+.portal-page .app-view.students-view > h1 {
+  color: #fff;
+}
+
+.portal-page .app-view.students-view > .view-intro {
+  color: #d3dae4;
+}
+
+.portal-page .message-dialog {
+  border-radius: 18px;
 }

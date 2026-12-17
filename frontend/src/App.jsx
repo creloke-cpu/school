@@ -1037,6 +1037,16 @@ function DashboardHomeHero({ role, identity }) {
   );
 }
 
+function DashboardPageHeading({ eyebrow, title, description, id }) {
+  return (
+    <header className="portal-heading">
+      <p className="home-eyebrow">{eyebrow}</p>
+      <h1 id={id}>{title}</h1>
+      <p>{description}</p>
+    </header>
+  );
+}
+
 function DashboardShortcuts({ items }) {
   return (
     <section className="home-shortcuts" aria-label="Quick actions">
@@ -1053,6 +1063,14 @@ function DashboardShortcuts({ items }) {
   );
 }
 
+function openAccountSection(id) {
+  const section = document.getElementById(id);
+  if (section) {
+    section.open = true;
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
 function InstructorDashboard({ contact, user, onSignOut }) {
   const inbox = useInbox();
   const [overview, setOverview] = useState(null);
@@ -1062,6 +1080,7 @@ function InstructorDashboard({ contact, user, onSignOut }) {
   const [loading, setLoading] = useState(true);
   const menuRef = useRef(null);
   const showAvailabilityRef = useRef(false);
+  const showProfileRef = useRef(false);
 
   const loadOverview = () => {
     setLoading(true);
@@ -1082,7 +1101,11 @@ function InstructorDashboard({ contact, user, onSignOut }) {
     setMenuOpen(false);
     if (activeTab === 'account' && showAvailabilityRef.current) {
       showAvailabilityRef.current = false;
-      document.getElementById('instructor-availability')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      openAccountSection('instructor-availability');
+    }
+    if (activeTab === 'account' && showProfileRef.current) {
+      showProfileRef.current = false;
+      openAccountSection('account-profile');
     }
   }, [activeTab]);
   useEffect(() => {
@@ -1131,9 +1154,18 @@ function InstructorDashboard({ contact, user, onSignOut }) {
     showAvailabilityRef.current = true;
     setActiveTab('account');
   };
+  const showProfile = () => {
+    setMenuOpen(false);
+    if (activeTab === 'account') {
+      openAccountSection('account-profile');
+    } else {
+      showProfileRef.current = true;
+      setActiveTab('account');
+    }
+  };
 
   return (
-    <main className={`dashboard-page instructor-portal${activeTab === 'home' ? ' home-screen' : ''}`}>
+    <main className={`dashboard-page portal-page instructor-portal${activeTab === 'home' ? ' home-screen' : ''}`}>
       <header className="dashboard-header">
         <a className="logo" href="/" aria-label="FirstGear home">FIRSTGEAR</a>
         <nav className="dashboard-nav" aria-label="Instructor navigation">
@@ -1146,7 +1178,7 @@ function InstructorDashboard({ contact, user, onSignOut }) {
           <button className="user-menu-button" type="button" aria-label="Open user menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
             <span className="user-avatar">{profile.profile_image ? <img src={profile.profile_image} alt="" /> : identity.slice(0, 2).toUpperCase()}</span><span className="burger-icon"><i /><i /><i /></span>
           </button>
-          {menuOpen && <div className="user-menu"><strong>{identity}</strong><span>{contact}</span><button type="button" onClick={() => { setActiveTab('account'); setMenuOpen(false); }}>Profile</button><button type="button" onClick={() => { setMenuOpen(false); inbox.show(); }}>Inbox</button><button type="button" onClick={() => { setMenuOpen(false); setActionMessage('Instructor help is available from the support centre.'); }}>Help</button><button type="button" onClick={() => { setMenuOpen(false); setActionMessage('Safety guidance and driving support are available here.'); }}>Safety</button><button type="button" onClick={onSignOut}>Sign out</button></div>}
+          {menuOpen && <div className="user-menu"><strong>{identity}</strong><span>{contact}</span><button type="button" onClick={showProfile}>Profile</button><button type="button" onClick={() => { setMenuOpen(false); inbox.show(); }}>Inbox</button><button type="button" onClick={() => { setMenuOpen(false); setActionMessage('Instructor help is available from the support centre.'); }}>Help</button><button type="button" onClick={() => { setMenuOpen(false); setActionMessage('Safety guidance and driving support are available here.'); }}>Safety</button><button type="button" onClick={onSignOut}>Sign out</button></div>}
         </div>
       </header>
       <InboxDialog inbox={inbox} />
@@ -1185,7 +1217,15 @@ function InstructorDashboard({ contact, user, onSignOut }) {
         </>}
         {activeTab === 'schedule' && <InstructorSchedule bookings={overview.bookings} onUpdate={updateBooking} onApprovePayment={approvePayment} onMoved={() => { setActionMessage('Lesson moved successfully.'); loadOverview(); }} />}
         {activeTab === 'students' && <InstructorStudents bookings={overview.bookings} />}
-        {activeTab === 'account' && <><NotificationsPanel /><ProfileEditor profile={profile} endpoint="/api/profiles/account" onSaved={loadOverview} title="Profile" /><InstructorAccount profile={profile} onSaved={loadOverview} /><div id="instructor-availability"><InstructorAvailability availability={overview.availability} blocks={overview.blocks} onSaved={loadOverview} /></div></>}
+        {activeTab === 'account' && (
+          <section className="app-view" aria-labelledby="instructor-account-title">
+            <DashboardPageHeading eyebrow="Account" title="Your account" description="Manage your profile, notifications and teaching availability." id="instructor-account-title" />
+            <details className="portal-section"><summary>Notifications</summary><NotificationsPanel /></details>
+            <details className="portal-section" id="account-profile"><summary>Profile picture and name</summary><ProfileEditor profile={profile} endpoint="/api/profiles/account" onSaved={loadOverview} title="Profile" /></details>
+            <details className="portal-section"><summary>Contact and instructor details</summary><InstructorAccount profile={profile} onSaved={loadOverview} /></details>
+            <details className="portal-section" id="instructor-availability"><summary>Teaching availability</summary><InstructorAvailability availability={overview.availability} blocks={overview.blocks} onSaved={loadOverview} /></details>
+          </section>
+        )}
       </div>
       <nav className="floating-nav" aria-label="Main navigation">{nav.map(([tab, Icon, label]) => <button className={activeTab === tab ? 'active' : ''} type="button" key={tab} onClick={() => setActiveTab(tab)}><Icon size={20} strokeWidth={2} aria-hidden="true" /><small>{label}</small></button>)}</nav>
       <PortalFooter />
@@ -1344,8 +1384,8 @@ function InstructorSchedule({ bookings, onUpdate, onApprovePayment, onMoved }) {
   };
 
   return <section className="app-view schedule-view">
-    <p className="eyebrow">SCHEDULE</p>
-    <div className="schedule-title"><div><h1>My calendar</h1><p className="view-intro">Upcoming lessons at a glance.</p></div><div className="calendar-controls"><button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>‹</button><strong>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</strong><button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>›</button></div></div>
+    <DashboardPageHeading eyebrow="Schedule" title="My calendar" description="Upcoming lessons at a glance." />
+    <div className="schedule-title"><div className="calendar-controls"><button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>‹</button><strong>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</strong><button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>›</button></div></div>
     <div className="calendar-card">
       <div className="calendar-weekdays">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <span key={day}>{day}</span>)}</div>
       <div className="calendar-grid">{cells.map((date, index) => {
@@ -1433,6 +1473,14 @@ function StudentDashboard({ contact, onSignOut }) {
   const [applicationSaving, setApplicationSaving] = useState(false);
   const menuRef = useRef(null);
   const journeyRef = useRef(null);
+  const showProfileRef = useRef(false);
+
+  useEffect(() => {
+    if (activeTab === 'account' && showProfileRef.current) {
+      showProfileRef.current = false;
+      openAccountSection('account-profile');
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     fetch(`${API_BASE}/api/student/overview`, { credentials: 'include' })
@@ -1493,6 +1541,14 @@ function StudentDashboard({ contact, onSignOut }) {
   const menuAction = (action) => {
     setUserMenuOpen(false);
     action();
+  };
+  const showProfile = () => {
+    if (activeTab === 'account') {
+      openAccountSection('account-profile');
+    } else {
+      showProfileRef.current = true;
+      setActiveTab('account');
+    }
   };
   const sendInstructorMessage = async (event) => {
     event.preventDefault();
@@ -1629,7 +1685,7 @@ function StudentDashboard({ contact, onSignOut }) {
   };
 
   return (
-    <main className={`dashboard-page${activeTab === 'home' ? ' home-screen' : ''}`}>
+    <main className={`dashboard-page portal-page${activeTab === 'home' ? ' home-screen' : ''}`}>
       <header className="dashboard-header">
         <a className="logo" href="/" aria-label="FirstGear home">FIRSTGEAR</a>
         <nav className="dashboard-nav" aria-label="Student navigation">
@@ -1654,7 +1710,7 @@ function StudentDashboard({ contact, onSignOut }) {
             <div className="user-menu">
               <strong>{identity}</strong>
               <span>{contact}</span>
-              <button type="button" onClick={() => menuAction(() => setActiveTab('account'))}>Profile</button>
+              <button type="button" onClick={() => menuAction(showProfile)}>Profile</button>
               <button type="button" onClick={() => menuAction(inbox.show)}>Inbox</button>
               <button type="button" onClick={() => menuAction(() => selectTab('payments'))}>Wallet</button>
               <button type="button" onClick={() => menuAction(() => showAction('FirstGear help is available from the support centre.'))}>Help</button>
@@ -1792,9 +1848,7 @@ function StudentDashboard({ contact, onSignOut }) {
 
         {activeTab === 'book' && (
           <section className="app-view" aria-labelledby="book-view-title">
-            <p className="eyebrow">BOOKING</p>
-            <h1 id="book-view-title">Book a driving lesson</h1>
-            <p className="view-intro">Choose the lesson you want and we’ll help arrange a time with your instructor.</p>
+            <DashboardPageHeading eyebrow="Booking" title="Book a driving lesson" description="Choose the lesson you want and we’ll help arrange a time with your instructor." id="book-view-title" />
             <div className="booking-options">
               {[
                 { id: 1, name: 'Behind-the-wheel', description: 'Practical driving instruction', duration_minutes: 60, price_cents: 6500 },
@@ -1837,9 +1891,7 @@ function StudentDashboard({ contact, onSignOut }) {
 
         {activeTab === 'payments' && (
           <section className="app-view payment-page" aria-labelledby="payments-view-title">
-            <p className="eyebrow">PAYMENTS</p>
-            <h1 id="payments-view-title">Make a payment</h1>
-            <p className="view-intro">Pay for your FirstGear lessons and submit your bank transfer reference.</p>
+            <DashboardPageHeading eyebrow="Payments" title="Make a payment" description="Pay for your FirstGear lessons and submit your bank transfer reference." id="payments-view-title" />
             {overview.payments.some((payment) => payment.status === 'pending') && <div className="notification-strip"><div className="notification-bell">!</div><div><strong>Payment required</strong><p>Complete your bank transfer, then submit the reference below.</p></div></div>}
             <div className="payment-panel">
               <div className="bank-details">
@@ -1872,9 +1924,7 @@ function StudentDashboard({ contact, onSignOut }) {
 
         {activeTab === 'activity' && (
           <section className="app-view" aria-labelledby="activity-view-title">
-            <p className="eyebrow">ACTIVITY</p>
-            <h1 id="activity-view-title">Your lessons</h1>
-            <p className="view-intro">Track upcoming and completed lessons in one place.</p>
+            <DashboardPageHeading eyebrow="Activity" title="Your lessons" description="Track upcoming and completed lessons in one place." id="activity-view-title" />
             <div className="activity-list">
               {overview.bookings.map((booking) => (
                 <article className="activity-item" key={booking.id}>
@@ -1890,10 +1940,7 @@ function StudentDashboard({ contact, onSignOut }) {
 
         {activeTab === 'account' && (
           <section className="app-view" aria-labelledby="account-view-title">
-            <p className="eyebrow">ACCOUNT</p>
-            <h1 id="account-view-title">Your account</h1>
-            <p className="view-intro">Manage your FirstGear profile and get support.</p>
-            <NotificationsPanel />
+            <DashboardPageHeading eyebrow="Account" title="Your account" description="Manage your FirstGear profile and get support." id="account-view-title" />
             <div className="account-card">
               <div className="large-avatar">{overview.profile?.profile_image ? <img src={overview.profile.profile_image} alt="" /> : 'S'}</div>
               <div><h2>{overview.profile?.display_name || 'Student'}</h2><p>{contact}</p></div>
@@ -1905,10 +1952,12 @@ function StudentDashboard({ contact, onSignOut }) {
               <button type="button" onClick={() => showAction('Safety guidance and driving support are available here.')}>Safety <span>›</span></button>
               <button type="button" onClick={onSignOut}>Sign out <span>›</span></button>
             </div>
-            <ProfileEditor profile={overview.profile || {}} endpoint="/api/profiles/account" onSaved={async () => {
+            <details className="portal-section"><summary>Notifications</summary><NotificationsPanel /></details>
+            <details className="portal-section" id="account-profile"><summary>Edit profile</summary><ProfileEditor profile={overview.profile || {}} endpoint="/api/profiles/account" onSaved={async () => {
               const response = await fetch(`${API_BASE}/api/student/overview`, { credentials: 'include' });
               if (response.ok) setOverview(await response.json());
-            }} />
+            }} /></details>
+            <details className="portal-section"><summary>Become an instructor</summary>
             {overview.studentApprovalStatus === 'approved' ? <section className="dashboard-panel instructor-application">
               <p className="eyebrow">BECOME AN INSTRUCTOR</p>
               <h2>Apply to teach with FirstGear</h2>
@@ -1926,6 +1975,7 @@ function StudentDashboard({ contact, onSignOut }) {
                 {applicationStatus && <p className={applicationStatus.startsWith('Application') ? 'form-success' : 'form-error'} role="status">{applicationStatus}</p>}
               </form>
             </section> : <section className="dashboard-panel instructor-application"><p className="eyebrow">INSTRUCTOR APPLICATION</p><h2>Approval required</h2><p className="muted">Only approved student accounts can apply to teach with FirstGear. Contact the superadmin if you need your account reviewed.</p></section>}
+            </details>
             {actionMessage && <div className="action-message" role="status">{actionMessage}<button type="button" onClick={() => setActionMessage('')}>×</button></div>}
           </section>
         )}
